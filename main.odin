@@ -15,9 +15,9 @@ Perceptron :: struct($N: int) {
 make_perceptron :: proc($N: int) -> Perceptron(N) {
 	W := [N]f32{}
 	for i in 0 ..< N {
-		W[i] = rand.float32()
+		W[i] = random()
 	}
-	return {w = W, b = rand.float32()}
+	return {w = W, b = random()}
 }
 
 forward_perceptron :: proc($N: int, perceptron: Perceptron(N), x: [N]f32) -> f32 {
@@ -45,9 +45,13 @@ forward_batch_perceptron :: proc(
 generate_random_data :: proc($N: int) -> [N]f32 {
 	x := [N]f32{}
 	for i in 0 ..< N {
-		x[i] = rand.float32()
+		x[i] = random()
 	}
 	return x
+}
+
+random :: proc() -> f32 {
+	return rand.float32_range(-100000, 100000)
 }
 
 generate_random_batch :: proc($N: int, $S: int) -> [S][N]f32 {
@@ -58,8 +62,8 @@ generate_random_batch :: proc($N: int, $S: int) -> [S][N]f32 {
 	return X
 }
 
-label_random_batch :: proc($N: int, $S: int, X: [S][N]f32) -> [S]f32 {
-	Y := [S]f32{}
+label_random_batch :: proc($N: int, $S: int, X: [S][N]f32) -> [S]int {
+	Y := [S]int{}
 	for i in 0 ..< S {
 		positive := true
 		for j in 0 ..< N {
@@ -74,6 +78,30 @@ label_random_batch :: proc($N: int, $S: int, X: [S][N]f32) -> [S]f32 {
 	return Y
 }
 
+get_score :: proc($S: int, Y_classes_pred: [S]int, Y: [S]int) -> f32 {
+	same: int = 0
+	for i in 0 ..< S {
+		if Y_classes_pred[i] == Y[i] {
+			same += 1
+		}
+	}
+	fmt.println(same)
+	fmt.println(S)
+	return (f32)(same) / (f32)(S)
+}
+
+get_classes :: proc($S: int, Y_pred: [S]f32) -> [S]int {
+	Y_pred_calsses := [S]int{}
+	for i in 0 ..< S {
+		if Y_pred[i] < 0 {
+			Y_pred_calsses[i] = 0
+		} else {
+			Y_pred_calsses[i] = 1
+		}
+	}
+	return Y_pred_calsses
+}
+
 
 perceptron_exec :: proc() {
 	N :: 2
@@ -82,4 +110,7 @@ perceptron_exec :: proc() {
 	X := generate_random_batch(N, S)
 	Y := label_random_batch(N, S, X)
 	Y_pred := forward_batch_perceptron(N, S, perceptron, X)
+	Y_pred_classes := get_classes(S, Y_pred)
+	score := get_score(S, Y_pred_classes, Y)
+	fmt.println(score)
 }
