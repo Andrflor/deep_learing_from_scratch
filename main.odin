@@ -62,12 +62,17 @@ learn_batch :: proc(
 	perceptron: ^Perceptron(N),
 ) {
 	forward := forward_perceptron_batch(N, S, perceptron, X)
+	error_delta := ([S]f32)(Y) - forward
 	w_learning := (sigmoid_gradient_batch(N, S, X, forward)) * rate
-	b_learning := forward * rate
-	fmt.println(w_learning)
 	for i in 0 ..< S {
-		perceptron.w += w_learning[i]
-		perceptron.b += b_learning[i]
+		for j in 0 ..< N {
+			w_learning[i][j] *= error_delta[i]
+		}
+	}
+	b_learning := error_delta * forward * (1 - forward) * rate
+	for i in 0 ..< S {
+		perceptron.w += w_learning[i] / f32(S)
+		perceptron.b += b_learning[i] / f32(S)
 	}
 }
 
@@ -110,7 +115,7 @@ generate_random_data :: proc($N: int) -> [N]f32 {
 }
 
 random :: proc() -> f32 {
-	return rand.float32_range(-10, 10)
+	return rand.float32_range(-1, 1)
 }
 
 generate_random_batch :: proc($N: int, $S: int) -> [S][N]f32 {
@@ -124,17 +129,12 @@ generate_random_batch :: proc($N: int, $S: int) -> [S][N]f32 {
 label_random_batch :: proc($N: int, $S: int, X: [S][N]f32) -> [S]int {
 	Y := [S]int{}
 	for i in 0 ..< S {
-		positive := true
-		for j in 0 ..< N {
-			positive &= X[i][j] < 0
-		}
-		if positive {
-			Y[i] = 1
-		} else {
-			Y[i] = 0
-		}
+		s: f32 = 0
+		for j in 0 ..< N do s += X[i][j]
+		Y[i] = 1 if s < 0 else 0
 	}
 	return Y
+
 }
 
 get_score :: proc($S: int, Y_classes_pred: [S]int, Y: [S]int) -> f32 {
@@ -160,9 +160,9 @@ get_classes :: proc($S: int, Y_pred: [S]f32) -> [S]int {
 }
 
 get_errors :: proc($S: int, Y_pred: [S]f32, Y: [S]int) -> [S]f32 {
-	errors := [S]f32{}
+	errors := Y_pred - ([S]f32)(Y)
 	for i in 0 ..< S {
-		errors[i] = abs(Y_pred[i] - (f32)(Y[i]))
+		errors[i] = math.pow(errors[i], 2) / 2
 	}
 	return errors
 }
@@ -183,5 +183,5 @@ perceptron_exec :: proc() {
 	Y := label_random_batch(N, S, X)
 	score := check_score(N, S, &perceptron, X, Y)
 	fmt.println(score)
-	learn(N, S, 5, 1000, X, Y, &perceptron)
+	learn(N, S, 500, 600, X, Y, &perceptron)
 }
