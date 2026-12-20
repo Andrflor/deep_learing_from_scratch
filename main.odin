@@ -14,21 +14,16 @@ Perceptron :: struct($N: int) {
 
 
 Layer :: struct($In: int, $Out: int) {
-	l: [Out]Perceptron(In),
+	neurons:    [Out]Perceptron(In),
+	activation: proc(z: f32) -> f32,
 }
 
-Mlp :: struct {}
-
-
-make_layer :: proc($In: int, $Out: int) -> Layer(In, Out) {
-	l := [Out]Perceptron(In){}
+make_layer :: proc($In: int, $Out: int, activation: proc(z: f32) -> f32) -> Layer(In, Out) {
+	neurons := [Out]Perceptron(In){}
 	for i in 0 ..< Out {
-		l[i] = make_perceptron(In)
+		neurons[i] = make_perceptron(In)
 	}
-	return {l = l}
-}
-
-make_mlp :: proc($N: int, conf: [N]int) {
+	return {neurons = neurons}
 }
 
 // W.X + b
@@ -40,13 +35,18 @@ make_perceptron :: proc($N: int) -> Perceptron(N) {
 	return {w = W, b = random()}
 }
 
-forward_perceptron :: proc($N: int, perceptron: ^Perceptron(N), x: [N]f32) -> f32 {
+forward_perceptron :: proc(
+	$N: int,
+	perceptron: Perceptron(N),
+	x: [N]f32,
+	activation: proc(x: f32) -> f32,
+) -> f32 {
 	y_pred: f32 = 0
 	for i in 0 ..< N {
 		y_pred += x[i] * perceptron.w[i]
 	}
 	y_pred += perceptron.b
-	return sigmoid(y_pred)
+	return activation(y_pred)
 }
 
 sigmoid :: proc(x: f32) -> f32 {
@@ -104,7 +104,7 @@ forward_perceptron_batch :: proc(
 ) -> [S]f32 {
 	Y_pred := [S]f32{}
 	for i in 0 ..< S {
-		Y_pred[i] = forward_perceptron(N, perceptron, X[i])
+		Y_pred[i] = forward_perceptron(N, perceptron^, X[i], sigmoid)
 	}
 	return Y_pred
 }
@@ -177,6 +177,14 @@ check_score :: proc($N: int, $S: int, perceptron: ^Perceptron(N), X: [S][N]f32, 
 	return score
 }
 
+forward_layer :: proc($In: int, $Out: int, layer: Layer(In, Out), X: [In]f32) -> [Out]f32 {
+	Z := [Out]f32{}
+	for i in 0 ..< Out {
+		Z[i] = forward_perceptron(In, layer.neurons[i], X[i], layer.activation)
+	}
+	return Z
+}
+
 
 perceptron_exec :: proc() {
 	N :: 2
@@ -187,9 +195,9 @@ perceptron_exec :: proc() {
 	X := generate_random_batch(N, S)
 	Y := label_random_batch(N, S, X)
 
-	input_layer := make_layer(2, 5)
-	hidden_layer := make_layer(5, 5)
-	output_layer := make_layer(5, 1)
+	input_layer := make_layer(2, 5, tanh)
+	hidden_layer := make_layer(5, 5, tanh)
+	output_layer := make_layer(5, 1, tanh)
 
 	score := check_score(N, S, &perceptron, X, Y)
 	fmt.println(score)
