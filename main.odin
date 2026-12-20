@@ -17,6 +17,8 @@ Layer :: struct($In: int, $Out: int) {
 	l: [Out]Perceptron(In),
 }
 
+Mlp :: struct {}
+
 
 make_layer :: proc($In: int, $Out: int) -> Layer(In, Out) {
 	l := [Out]Perceptron(In){}
@@ -24,6 +26,9 @@ make_layer :: proc($In: int, $Out: int) -> Layer(In, Out) {
 		l[i] = make_perceptron(In)
 	}
 	return {l = l}
+}
+
+make_mlp :: proc($N: int, conf: [N]int) {
 }
 
 // W.X + b
@@ -176,7 +181,7 @@ get_classes :: proc($S: int, Y_pred: [S]f32) -> [S]int {
 get_errors :: proc($S: int, Y_pred: [S]f32, Y: [S]int) -> [S]f32 {
 	errors := Y_pred - ([S]f32)(Y)
 	for i in 0 ..< S {
-		errors[i] = math.pow(errors[i], 2) / 2
+		errors[i] = math.abs(y_pred - y)
 	}
 	return errors
 }
@@ -202,5 +207,5 @@ perceptron_exec :: proc() {
 	Y := label_random_batch(N, S, X)
 	score := check_score(N, S, &perceptron, X, Y)
 	fmt.println(score)
-	learn(N, S, 500, 600, X, Y, &perceptron)
+	learn(N, S, 100, 20, X, Y, &perceptron)
 }
