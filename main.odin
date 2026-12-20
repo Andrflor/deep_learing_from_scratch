@@ -53,25 +53,6 @@ sigmoid :: proc(x: f32) -> f32 {
 	return 1 / (1 + math.exp(-x))
 }
 
-sigmoid_gradient :: proc($N: int, x: [N]f32, perceptron: Perceptron(N)) -> [N]f32 {
-	forward := forward_perceptron(N, perceptron, x)
-	derivate := forward * (1 - forward)
-	gradient := [N]f32{}
-	for i in 0 ..< N {
-		gradient[i] = x[i] * derivate
-	}
-	return gradient
-}
-
-sigmoid_gradient_batch :: proc($N: int, $S: int, X: [S][N]f32, forward: [S]f32) -> [S][N]f32 {
-	derivate := forward * (1 - forward)
-	gradient := [S][N]f32{}
-	for i in 0 ..< S {
-		gradient[i] = X[i] * derivate[i]
-	}
-	return gradient
-}
-
 learn_batch :: proc(
 	$N: int,
 	$S: int,
@@ -80,18 +61,10 @@ learn_batch :: proc(
 	Y: [S]int,
 	perceptron: ^Perceptron(N),
 ) {
-	forward := forward_perceptron_batch(N, S, perceptron, X)
-	error_delta := ([S]f32)(Y) - forward
-	w_learning := (sigmoid_gradient_batch(N, S, X, forward)) * rate
+	Y_pred := forward_perceptron_batch(N, S, perceptron, X)
 	for i in 0 ..< S {
-		for j in 0 ..< N {
-			w_learning[i][j] *= error_delta[i]
-		}
-	}
-	b_learning := error_delta * forward * (1 - forward) * rate
-	for i in 0 ..< S {
-		perceptron.w += w_learning[i] / f32(S)
-		perceptron.b += b_learning[i] / f32(S)
+		perceptron.w += X[i] * rate * (f32(Y[i]) - Y_pred[i]) / f32(S)
+		perceptron.b += rate * (f32(Y[i]) - Y_pred[i]) / f32(S)
 	}
 }
 
@@ -111,6 +84,17 @@ learn :: proc(
 	}
 }
 
+tanh :: proc(x: f32) -> f32 {
+	eplus := math.exp(x)
+	eminus := math.exp(-x)
+	return (eplus - eminus) / (eplus + eminus)
+}
+
+tanh_derivate :: proc(x: f32) -> f32 {
+	eplus := math.exp(x)
+	eminus := math.exp(-x)
+	return 4 / math.pow(eplus - eminus, 2)
+}
 
 forward_perceptron_batch :: proc(
 	$N: int,
@@ -179,9 +163,9 @@ get_classes :: proc($S: int, Y_pred: [S]f32) -> [S]int {
 }
 
 get_errors :: proc($S: int, Y_pred: [S]f32, Y: [S]int) -> [S]f32 {
-	errors := Y_pred - ([S]f32)(Y)
+	errors := [S]f32{}
 	for i in 0 ..< S {
-		errors[i] = math.abs(y_pred - y)
+		errors[i] = math.abs(Y_pred[i] - f32(Y[i]))
 	}
 	return errors
 }
@@ -198,13 +182,15 @@ perceptron_exec :: proc() {
 	N :: 2
 	S :: 200
 
+	perceptron := make_perceptron(N)
+
+	X := generate_random_batch(N, S)
+	Y := label_random_batch(N, S, X)
+
 	input_layer := make_layer(2, 5)
 	hidden_layer := make_layer(5, 5)
 	output_layer := make_layer(5, 1)
 
-	perceptron := make_perceptron(N)
-	X := generate_random_batch(N, S)
-	Y := label_random_batch(N, S, X)
 	score := check_score(N, S, &perceptron, X, Y)
 	fmt.println(score)
 	learn(N, S, 100, 20, X, Y, &perceptron)
